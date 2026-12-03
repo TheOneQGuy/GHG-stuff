@@ -329,9 +329,9 @@ def _read_ghg_bytes(ghg_file: Path) -> bytes:
     return ghg_file.read_bytes()
 
 
-def _parse_bones_from_ghg(ghg_bytes: bytes):
+def _parse_bones_from_ghg(ghg_bytes: bytes, logh_index = 0):
     bones = []
-    logh_index = 0
+
     logh_offset = ghg_bytes.replace(b"LOGH", b"AAAA", logh_index).index(b"LOGH")
     logh_version = int(ghg_bytes[logh_offset + 4:logh_offset + 8].hex(), 16)
 
@@ -788,6 +788,14 @@ class IMPORT_OT_ghg_skeleton_parts(Operator, ImportHelper):
         description="Comma-separated part numbers, or ranges like 0-3,7,9",
     )
 
+    skele_lod: StringProperty(
+        name="Skeleton LOD",
+        default="0",
+        description="Complex skeletons like SUPER_MINIFIG and by extension ADDITIONALMODELS use lods for the skeleton as well"
+        " (commonly LOD 0 = LOD 1 and LOD 2 = LOD 3). Choose which one to use for import. You can import parts with" \
+        " one skeleton and then change the parts range and import those using another skeleton.",
+    )
+
     # use_scale: BoolProperty( ## <-- you'd never want not to use scale
     #     name="Use Scale",
     #     default=True,
@@ -850,7 +858,7 @@ class IMPORT_OT_ghg_skeleton_parts(Operator, ImportHelper):
 
         try:
             ghg_bytes = _read_ghg_bytes(ghg_file)
-            bones = _parse_bones_from_ghg(ghg_bytes)
+            bones = _parse_bones_from_ghg(ghg_bytes, int(self.skele_lod))
         except Exception as e:
             traceback.print_exc()
             self.report({"ERROR"}, f"Failed to parse skeleton: {e}")
@@ -937,9 +945,9 @@ class IMPORT_OT_ghg_skeleton_parts(Operator, ImportHelper):
 # Export side (separate from import-side state)
 # -----------------------------------------------------------------------------
 
-def _export_get_bone_names_from_ghg_bytes(exp_ghg_bytes: bytes):
+def _export_get_bone_names_from_ghg_bytes(exp_ghg_bytes: bytes, logh_index):
     # Reuse the pure skeleton parser, but keep export-side state separate.
-    return [bone["name"] for bone in _parse_bones_from_ghg(exp_ghg_bytes)]
+    return [bone["name"] for bone in _parse_bones_from_ghg(exp_ghg_bytes, int(logh_index))]
 
 
 def _export_get_skeleton_source_bytes(exp_ghg_file: Path, skeleton_source_file: str):
@@ -1291,6 +1299,14 @@ class EXPORT_OT_ghg_skeleton_parts(Operator, ExportHelper):
         description="Some GHG files don't have a skeleton and use the skeleton of another GHG. The most common example is ADDITIONALMOEDLs using the correct SUPER_MINIFIG. Enter the path for the GHG file containing the skeleton if that's the case.",
     )
 
+    skele_lod: StringProperty(
+        name="Skeleton LOD",
+        default="0",
+        description="Complex skeletons like SUPER_MINIFIG and by extension ADDITIONALMODELS use lods for the skeleton as well"
+        " (commonly LOD 0 = LOD 1 and LOD 2 = LOD 3). Choose which one to use for export. You can export parts with" \
+        " one skeleton and then change the parts range and export those using another skeleton.",
+    )
+
     def invoke(self, context, event):
         _load_extractor_settings_from_prefs(self)
         if not self.extractor_folder.strip():
@@ -1321,7 +1337,7 @@ class EXPORT_OT_ghg_skeleton_parts(Operator, ExportHelper):
                 exp_ghg_file,
                 self.skeleton_source_file,
             )
-            exp_bone_names = _export_get_bone_names_from_ghg_bytes(exp_skeleton_bytes)
+            exp_bone_names = _export_get_bone_names_from_ghg_bytes(exp_skeleton_bytes, self.skele_lod)
             if exp_skeleton_source_file != exp_ghg_file:
                 print(f"Using skeleton source GHG for bone names: {exp_skeleton_source_file}")
 
