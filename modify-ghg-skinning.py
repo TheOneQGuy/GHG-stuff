@@ -508,17 +508,20 @@ def _parse_blend_and_part_data(extractor_output: str, ghg_bytes: bytes, bones: l
             "Number Vertices: 0x",
             string=current_part_info
         )
-        bone_indices_raw = _get_extractor_value(
+
+        line_after_number_vertices = _get_extractor_value(
             "Number Vertices: 0x",
-            offset=8 + 1 + 8 + 5,
-            length=80,
+            offset=8 + 1,
+            length=8 + 5 + 80,
             integer_output=False,
             string=current_part_info,
         )
 
+        bone_indices_raw = line_after_number_vertices[8+5:]
+
         # bone_indices = [int(x, 16) for x in re.findall(r"[0-9A-Fa-f]{2}", bone_indices_raw)]
 
-        if len(bone_indices_raw)==80:
+        if len(bone_indices_raw)==80 and "\\" not in line_after_number_vertices:
             bone_indices = []
             for j in range((len(bone_indices_raw)//3)):
                 bone_idx = j*3
